@@ -7,16 +7,16 @@ from time import sleep
 import requests
 
 # Config
-URL_HOME      = "http://redump.org/"
+URL_HOME = "http://redump.org/"
 URL_DOWNLOADS = "http://redump.org/downloads/"
-XML_FILENAME  = "redump.xml"
-XML_URL       = "https://github.com/dantob/auto-datfile-generator/releases/latest/download/redump.zip"
+XML_FILENAME = "redump.xml"
+XML_URL = "https://github.com/hugo19941994/auto-datfile-generator/releases/latest/download/redump.zip"
 
 regex = {
-    "datfile"  : r'<a href="/datfile/(.*?)">',
-    "date"     : r"\) \((.*?)\)\.",
-    "name"     : r'filename="(.*?) Datfile',
-    "filename" : r'filename="(.*?)"',
+    "datfile": r'<a href="/datfile/(.*?)">',
+    "date": r"\) \((.*?)\)\.",
+    "name": r'filename="(.*?) Datfile',
+    "filename": r'filename="(.*?)"',
 }
 
 
@@ -32,7 +32,9 @@ def update_XML():
     dat_list = _find_dats()
 
     # zip file to store all DAT files
-    zip_object = zipfile.ZipFile("redump.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9)
+    zip_object = zipfile.ZipFile(
+        "redump.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
+    )
 
     # clrmamepro XML file
     tag_clrmamepro = ET.Element("clrmamepro")

@@ -7,18 +7,11 @@ from time import sleep
 
 from selenium import webdriver
 
-regex = {
-    "date" : r"[0-9]{8}-[0-9]{6}",
-    "name" : r"(.*?.)( \([0-9]{8}-[0-9]{6}\).dat)"
-}
+regex = {"date": r"[0-9]{8}-[0-9]{6}", "name": r"(.*?.)( \([0-9]{8}-[0-9]{6}\).dat)"}
 
-no_intro_type = {
-    "standard"     : "standard",
-    "parent-clone" : "xml"
-}
+no_intro_type = {"standard": "standard", "parent-clone": "xml"}
 
 for key, value in no_intro_type.items():
-
     # Download no-intro pack using selenium
     dir_path = os.path.dirname(os.path.realpath(__file__))
 
@@ -27,9 +20,11 @@ for key, value in no_intro_type.items():
     options.set_preference("browser.download.manager.showWhenStarting", False)
     options.set_preference("browser.download.dir", dir_path)
     options.set_preference("browser.helperApps.neverAsk.saveToDisk", "application/zip")
-    options.add_argument  ("-headless")
+    options.add_argument("-headless")
 
-    service = webdriver.FirefoxService(log_output = "firefox-webdriver.log" , service_args = ["--log", "debug"])
+    service = webdriver.FirefoxService(
+        log_output="firefox-webdriver.log", service_args=["--log", "debug"]
+    )
 
     driver = webdriver.Firefox(service=service, options=options)
     driver.implicitly_wait(10)
@@ -43,23 +38,33 @@ for key, value in no_intro_type.items():
         driver.find_element(by="xpath", value="/html/body/div/form/input[2]").click()
 
         # select "DOWNLOAD"
-        driver.find_element(by="xpath", value="/html/body/div/header/nav/ul/li[3]/a").click()
+        driver.find_element(
+            by="xpath", value="/html/body/div/header/nav/ul/li[3]/a"
+        ).click()
 
         # select "daily"
         driver.find_element(by="xpath", value="/html/body/div/header/div/a[5]").click()
 
         # set the type of dat file
-        if key == "standard" :
-            driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='dat']").click()
-        if key == "parent-clone" :
-            driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='pc']").click()
+        if key == "standard":
+            driver.find_element(
+                by="xpath", value="//input[@name='dat_type' and @value='dat']"
+            ).click()
+        if key == "parent-clone":
+            driver.find_element(
+                by="xpath", value="//input[@name='dat_type' and @value='pc']"
+            ).click()
         print(f"Set dat type to {key} ...")
 
         # select "Request"
-        if key == "standard" :
-            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[8]").click()
-        if key == "parent-clone" :
-            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[5]").click()
+        if key == "standard":
+            driver.find_element(
+                by="xpath", value="/html/body/div/section/article/form/input[8]"
+            ).click()
+        if key == "parent-clone":
+            driver.find_element(
+                by="xpath", value="/html/body/div/section/article/form/input[5]"
+            ).click()
         sleep(5)
 
         # retry loop for download
@@ -69,8 +74,12 @@ for key, value in no_intro_type.items():
 
         for attempt in range(max_retries):
             # select "Download"
-            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[2]").click()
-            print(f"Waiting for download to complete (Attempt {attempt + 1}/{max_retries}) ...")
+            driver.find_element(
+                by="xpath", value="/html/body/div/section/article/form/input[2]"
+            ).click()
+            print(
+                f"Waiting for download to complete (Attempt {attempt + 1}/{max_retries}) ..."
+            )
 
             time_slept = 0
             while name is None and time_slept <= timeout:
@@ -95,14 +104,18 @@ for key, value in no_intro_type.items():
             if name is not None:
                 break
 
-            print(f"Download timed out after {timeout} seconds ({timeout / 60} minutes). Retrying...")
+            print(
+                f"Download timed out after {timeout} seconds ({timeout / 60} minutes). Retrying..."
+            )
 
     finally:
         # clean up selenium
         driver.quit()
 
     if name is None:
-        raise FileNotFoundError(f"No-Intro {key} zip file not found after {max_retries} attempts, download failed")
+        raise FileNotFoundError(
+            f"No-Intro {key} zip file not found after {max_retries} attempts, download failed"
+        )
 
     # setup archive path and rename
     archive_name = "no-intro.zip" if key == "standard" else f"no-intro_{key}.zip"
@@ -110,7 +123,9 @@ for key, value in no_intro_type.items():
     os.rename(os.path.join(dir_path, name), os.path.join(dir_path, archive_full))
 
     # load & extract zip file, there is currently no way to remove files from zip archive
-    with zipfile.ZipFile(os.path.join(dir_path, archive_full), mode="r") as orig_archive:
+    with zipfile.ZipFile(
+        os.path.join(dir_path, archive_full), mode="r"
+    ) as orig_archive:
         orig_archive.extractall()
 
     print("Building new archive ...")
@@ -118,7 +133,12 @@ for key, value in no_intro_type.items():
     if os.path.exists("index.txt"):
         os.remove("index.txt")
 
-    with zipfile.ZipFile(os.path.join(dir_path, archive_full), mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    with zipfile.ZipFile(
+        os.path.join(dir_path, archive_full),
+        mode="w",
+        compression=zipfile.ZIP_DEFLATED,
+        compresslevel=9,
+    ) as archive:
         target_folders = {"No-Intro", "Non-Redump", "Source Code", "Unofficial"}
         for f in os.listdir(dir_path):
             if f in target_folders:
@@ -165,7 +185,9 @@ for key, value in no_intro_type.items():
         print(temp_name)
 
         # URL tag in XML
-        ET.SubElement(tag_datfile, "url").text = f"https://github.com/dantob/auto-datfile-generator/releases/latest/download/{archive_name}"
+        ET.SubElement(
+            tag_datfile, "url"
+        ).text = f"https://github.com/hugo19941994/auto-datfile-generator/releases/latest/download/{archive_name}"
 
         # File tag in XML
         file_name = dat
