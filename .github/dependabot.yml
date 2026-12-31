@@ -10,3 +10,19 @@ updates:
       github-actions:
         patterns:
           - '*'
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    # include indirect dependencies, so uv.lock is refreshed too
+    allow:
+      - dependency-type: all
+    # keep the ranges in pyproject.toml unless a new version falls outside them
+    versioning-strategy: increase-if-necessary
+    groups:
+      python:
+        patterns:
+          - '*'

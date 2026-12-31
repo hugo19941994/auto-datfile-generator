@@ -25,37 +25,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
-          cache: 'pipenv'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Setup base environment
         run: |
           echo "timestamp=$(date +%s)" >> $GITHUB_ENV
 
-      - name: Install pipenv
-        run: python -m pip install pipenv
-      - name: Setup pipenv environment
-        run: pipenv install --deploy
+      - name: Install dependencies
+        run: uv sync --locked
 
       - name: Download dats and generate profile.xml for Redump
         if: ${{ ! cancelled() }}
-        run: pipenv run python3 redump.py
+        run: uv run --locked redump.py
 
       - name: Download dats and generate profile.xml for No-Intro
         if: ${{ ! cancelled() }}
-        run: pipenv run python3 no-intro.py
+        run: uv run --locked no-intro.py
 
         # HTGD disabled for now
         #- name: Download dats and generate profile.xml for HTGD
         #  if: ${{ ! cancelled() }}
-        #  run: pipenv run python3 smdb.py
+        #  run: uv run --locked smdb.py
         
         # dats.site disabled for now
         #- name: Download dats and generate profile.xml for dats.site
         #  if: ${{ ! cancelled() }}
-        #  run: pipenv run python3 dats-site.py
+        #  run: uv run --locked dats-site.py
 
       - name: Create release
         if: ${{ ! cancelled() }}

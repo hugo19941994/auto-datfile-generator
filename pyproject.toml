@@ -1,0 +1,13 @@
+[project]
+name = "auto-datfile-generator"
+version = "0"
+description = "Generates clrmamepro datfile packs from Redump and No-Intro"
+requires-python = ">=3.15"
+dependencies = [
+    "lxml~=6.2",      # smdb.py
+    "requests~=2.34", # redump.py, dats-site.py, smdb.py
+    "selenium~=4.55", # no-intro.py
+]
+
+[tool.uv]
+package = false
