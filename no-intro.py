@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 import xml.etree.ElementTree as ET
 import zipfile
 from time import sleep
@@ -33,135 +34,138 @@ for key, value in no_intro_type.items():
     driver = webdriver.Firefox(service=service, options=options)
     driver.implicitly_wait(10)
 
-    # load website
-    driver.get("https://datomatic.no-intro.org")
-    print("Loaded no-intro datomatic ...")
+    try:
+        # load website
+        driver.get("https://datomatic.no-intro.org/index.php")
+        print("Loaded no-intro datomatic ...")
 
-    # select "DOWNLOAD"
-    driver.find_element(by="xpath", value="/html/body/div/header/nav/ul/li[3]/a").click()
+        # accept terms and conditions
+        driver.find_element(by="xpath", value="/html/body/div/form/input[2]").click()
 
-    # select "daily"
-    driver.find_element(by="xpath", value="/html/body/div/section/article/table[1]/tbody/tr/td/a[5]").click()
+        # select "DOWNLOAD"
+        driver.find_element(by="xpath", value="/html/body/div/header/nav/ul/li[3]/a").click()
 
-    #set the type of dat file
-    if key == "standard" :
-        driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='dat']").click()
-    if key == "parent-clone" :
-        driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='pc']").click()
-    print(f"Set dat type to {key} ...")
+        # select "daily"
+        driver.find_element(by="xpath", value="/html/body/div/header/div/a[5]").click()
 
-    # select "Request"
-    if key == "standard" :
-        driver.find_element(by="xpath", value="/html/body/div/section/article/div/form/input[5]").click()
-    if key == "parent-clone" :
-        driver.find_element(by="xpath", value="/html/body/div/section/article/div/form/input[4]").click()
-    sleep(5)
+        # set the type of dat file
+        if key == "standard" :
+            driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='dat']").click()
+        if key == "parent-clone" :
+            driver.find_element(by="xpath", value="//input[@name='dat_type' and @value='pc']").click()
+        print(f"Set dat type to {key} ...")
 
-    # select "Download"
-    driver.find_element(by="xpath", value="/html/body/div/section/article/div/form[2]/input").click()
-    print("Waiting for download to complete ...")
-
-    # wait until file is found
-    FOUND = False
-    NAME = None
-    TIME_SLEPT = 0
-    while not FOUND:
-        if TIME_SLEPT > 900:
-            raise FileNotFoundError(f"No-Intro {key} zip file not found, timeout reached")
-
-        for f in os.listdir(dir_path):
-            if "No-Intro Love Pack" in f and not f.endswith(".part"):
-                try:
-                    zipfile.ZipFile(os.path.join(dir_path, f))
-                    NAME = f
-                    FOUND = True
-                    print("No-Intro zip file download completed ...")
-                    break
-                except zipfile.BadZipfile:
-                    pass
-        # wait 5 seconds and check for download completion again
+        # select "Request"
+        if key == "standard" :
+            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[8]").click()
+        if key == "parent-clone" :
+            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[5]").click()
         sleep(5)
-        TIME_SLEPT += 5
 
-    if NAME is None:
-        raise FileNotFoundError(f"No-Intro {key} zip file not found, download failed")
+        # retry loop for download
+        name = None
+        timeout = 300
+        max_retries = 3
 
-    #setup archive path and rename
+        for attempt in range(max_retries):
+            # select "Download"
+            driver.find_element(by="xpath", value="/html/body/div/section/article/form/input[2]").click()
+            print(f"Waiting for download to complete (Attempt {attempt + 1}/{max_retries}) ...")
+
+            time_slept = 0
+            while name is None and time_slept <= timeout:
+                for f in os.listdir(dir_path):
+                    if "No-Intro Love Pack" in f and not f.endswith(".part"):
+                        try:
+                            with zipfile.ZipFile(os.path.join(dir_path, f)):
+                                pass
+                            name = f
+                            print("No-Intro zip file download completed ...")
+                            break
+                        except zipfile.BadZipfile:
+                            pass
+
+                if name is not None:
+                    break
+
+                # wait 5 seconds and check for download completion again
+                sleep(5)
+                time_slept += 5
+
+            if name is not None:
+                break
+
+            print(f"Download timed out after {timeout} seconds ({timeout / 60} minutes). Retrying...")
+
+    finally:
+        # clean up selenium
+        driver.quit()
+
+    if name is None:
+        raise FileNotFoundError(f"No-Intro {key} zip file not found after {max_retries} attempts, download failed")
+
+    # setup archive path and rename
     archive_name = "no-intro.zip" if key == "standard" else f"no-intro_{key}.zip"
     archive_full = os.path.join(dir_path, archive_name)
-    os.rename(os.path.join(dir_path, NAME), os.path.join(dir_path, archive_full))
+    os.rename(os.path.join(dir_path, name), os.path.join(dir_path, archive_full))
 
     # load & extract zip file, there is currently no way to remove files from zip archive
     with zipfile.ZipFile(os.path.join(dir_path, archive_full), mode="r") as orig_archive:
         orig_archive.extractall()
-        # delete unneeded files
-        os.remove("index.txt")
 
     print("Building new archive ...")
+    # delete unneeded files
+    if os.path.exists("index.txt"):
+        os.remove("index.txt")
+
     with zipfile.ZipFile(os.path.join(dir_path, archive_full), mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        target_folders = {"No-Intro", "Non-Redump", "Source Code", "Unofficial"}
         for f in os.listdir(dir_path):
-            if "No-Intro" in f:
-                print("\nAdding No-Intro dats ...")
-                os.chdir("./No-Intro")
-                for x in os.listdir(path="."):
+            if f in target_folders:
+                print(f"\nAdding {f} dats ...")
+                target_dir = os.path.join(dir_path, f)
+                for x in os.listdir(target_dir):
                     if x.endswith(".dat"):
                         print("Adding to Archive: ", x)
-                        archive.write(x)
-                        os.remove(x)
-                os.chdir("../")
-                os.rmdir("./No-Intro")
-            if "Non-Redump" in f:
-                print("\nAdding No-Intro Non-Redump dats ...")
-                os.chdir("./Non-Redump")
-                for x in os.listdir(path="."):
-                    if x.endswith(".dat"):
-                        print("Adding to Archive: ", x)
-                        archive.write(x)
-                        os.remove(x)
-                os.chdir("../")
-                os.rmdir("./Non-Redump")
-            if "Source Code" in f:
-                print("\nAdding No-Intro Source Code dats ...")
-                os.chdir("./Source Code")
-                for x in os.listdir(path="."):
-                    if x.endswith(".dat"):
-                        print("Adding to Archive: ", x)
-                        archive.write(x)
-                        os.remove(x)
-                os.chdir("../")
-                os.rmdir("./Source Code")
-            if "Unofficial" in f:
-                print("\nAdding No-Intro Unofficial dats ...")
-                os.chdir("./Unofficial")
-                for x in os.listdir(path="."):
-                    if x.endswith(".dat"):
-                        print("Adding to Archive: ", x)
-                        archive.write(x)
-                        os.remove(x)
-                os.chdir("../")
-                os.rmdir("./Unofficial")
+                        filepath = os.path.join(target_dir, x)
+                        archive.write(filepath, arcname=x)
+                        os.remove(filepath)
+                shutil.rmtree(target_dir, ignore_errors=True)
+        dat_files = archive.namelist()
 
     print("\nCreating new clrmamepro datfile ...\n")
     # clrmamepro XML file
     tag_clrmamepro = ET.Element("clrmamepro")
-    for dat in archive.namelist():
+    for dat in dat_files:
         print(dat)
+
+        # Check for regex matches before adding to XML
+        date_matches = re.findall(regex["date"], dat)
+        if not date_matches:
+            print(f"\033[93mWarning: skipped {dat} due to invalid date format\033[0m")
+            continue
+        dat_date = date_matches[0]
+
+        name_matches = re.findall(regex["name"], dat)
+        if not name_matches:
+            print(f"\033[93mWarning: skipped {dat} due to invalid name format\033[0m")
+            continue
+        temp_name = name_matches[0][0]
+
         # section for this dat in the XML file
         tag_datfile = ET.SubElement(tag_clrmamepro, "datfile")
 
         # XML version
-        dat_date = re.findall(regex["date"], dat)[0]
         ET.SubElement(tag_datfile, "version").text = dat_date
         print(dat_date)
 
         # XML name & description
-        temp_name = re.findall(regex["name"], dat)[0][0]
         ET.SubElement(tag_datfile, "name").text = temp_name
         ET.SubElement(tag_datfile, "description").text = temp_name
         print(temp_name)
 
         # URL tag in XML
-        ET.SubElement(tag_datfile, "url").text = f"https://github.com/hugo19941994/auto-datfile-generator/releases/latest/download/{archive_name}"
+        ET.SubElement(tag_datfile, "url").text = f"https://github.com/dantob/auto-datfile-generator/releases/latest/download/{archive_name}"
 
         # File tag in XML
         file_name = dat
@@ -177,13 +181,12 @@ for key, value in no_intro_type.items():
 
         print("\n")
 
-    archive.close()
-
     # store clrmamepro XML file
     xml_data = ET.tostring(tag_clrmamepro).decode()
     xml_filename = "no-intro.xml" if key == "standard" else f"no-intro_{key}.xml"
 
-    with open(xml_filename, "w", encoding="utf-8") as xmlfile:
+    xml_path = os.path.join(dir_path, xml_filename)
+    with open(xml_path, "w", encoding="utf-8") as xmlfile:
         xmlfile.write(xml_data)
 
     print("Finished")
