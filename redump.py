@@ -7,15 +7,15 @@ from time import sleep
 import requests
 
 # Config
-URL_HOME = "http://redump.org/"
-URL_DOWNLOADS = "http://redump.org/downloads/"
+URL_HOME = "https://redump.info/"
+URL_DOWNLOADS = "https://redump.info/downloads"
 XML_FILENAME = "redump.xml"
 XML_URL = "https://github.com/hugo19941994/auto-datfile-generator/releases/latest/download/redump.zip"
 
 regex = {
-    "datfile": r'<a href="/datfile/(.*?)">',
+    "datfile": r'<a href="/((?:datfile|bios)/.*?)">',
     "date": r"\) \((.*?)\)\.",
-    "name": r'filename="(.*?) Datfile',
+    "name": r'filename="(.*?)(?: Datfile)? \(\d+\) \(',
     "filename": r'filename="(.*?)"',
 }
 
@@ -44,7 +44,7 @@ def update_XML():
         # section for this dat in the XML file
         tag_datfile = ET.SubElement(tag_clrmamepro, "datfile")
 
-        response = requests.get(URL_HOME + "datfile/" + dat, timeout=150)
+        response = requests.get(URL_HOME + dat, timeout=150)
         content_header = response.headers["Content-Disposition"]
 
         # XML version
@@ -70,7 +70,7 @@ def update_XML():
         ET.SubElement(tag_datfile, "file").text = filename
 
         # Author tag in XML
-        ET.SubElement(tag_datfile, "author").text = "redump.org"
+        ET.SubElement(tag_datfile, "author").text = "redump.info"
 
         # Command XML tag
         ET.SubElement(tag_datfile, "comment").text = "_"
@@ -86,7 +86,7 @@ def update_XML():
             zip_object.writestr(datfile_name, archive.read(datfile_name))
         else:
             # add datfile to DB zip file
-            datfile = response.text
+            datfile = response.content
             zip_object.writestr(datfile_name, datfile)
         print()
         sleep(5)
