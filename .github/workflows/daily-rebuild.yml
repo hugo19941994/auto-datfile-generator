@@ -8,13 +8,24 @@ on:
     - cron:  '0 12 * * *'
   workflow_dispatch:
 
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false # don't interrupt a release upload
+
 jobs:
   build:
+    name: Build and release dats
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # publish the Daily_Rebuild release
 
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
           cache: 'pipenv'
@@ -48,13 +59,21 @@ jobs:
 
       - name: Create release
         if: ${{ ! cancelled() }}
-        uses: ncipollo/release-action@v1
-        with:
-          allowUpdates: true
-          artifacts: "*.xml,*.zip"
-          commit: master
-          name: Daily_Rebuild
-          makeLatest: true
-          tag: Daily_Rebuild
-          token: ${{ secrets.GITHUB_TOKEN }}
-          body: "Automatically released by github actions"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: Daily_Rebuild
+          NOTES: Automatically released by github actions
+        run: |
+          shopt -s nullglob
+          files=(*.xml *.zip)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No dat files were generated"
+            exit 1
+          fi
+
+          if ! gh release view "$TAG" > /dev/null; then
+            gh release create "$TAG" --target master --title "$TAG" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber
+          gh release edit "$TAG" --title "$TAG" --notes "$NOTES" --latest
