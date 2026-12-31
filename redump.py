@@ -13,7 +13,7 @@ XML_FILENAME = "redump.xml"
 XML_URL = "https://github.com/hugo19941994/auto-datfile-generator/releases/latest/download/redump.zip"
 
 regex = {
-    "datfile": r'<a href="/((?:datfile|bios)/.*?)">',
+    "datfile": r'<a href="/((?:datfile|bios|extras)/.*?)">',
     "date": r"\) \((.*?)\)\.",
     "name": r'filename="(.*?)(?: Datfile)? \(\d+\) \(',
     "filename": r'filename="(.*?)"',
